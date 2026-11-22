@@ -9,6 +9,11 @@ load('lab5_nist_vtec.mat');
 t    = nist_vtec.t_hr;      % time [hr UTC]
 vtec = nist_vtec.vtec;      % VTEC [TECU]
 
+% Pull satellite data 
+time_data = (obs.t_hr == 16);
+sats = [obs.SatX(time_data), obs.SatY(time_data), obs.SatZ(time_data)];
+P = obs.C1C_corr(time_data); 
+
 % Select the fit window
 window = (t >= 14) & (t <= 18); % Between 14 and 18 hours
 tWindow  = t(window);
@@ -27,6 +32,56 @@ dataWindow = [tWindow.'; yWindow.'];
 a1 = (l(2,end) - l(2,1)) / (l(1,end) - l(1,1));   % [TECU/hr]
 a0 = l(2,1) - a1*l(1,1);                          % [TECU]
 
+
+
+
+% Part b
+
+
+% Initialize starting points per problem statement
+p0 = lla2ecef_simple(40, -105, 0);
+
+theta0 = [p0(:); 0];
+
+% define TEC using the linear regression parameters
+tec = a0 + a1*16;
+
+% Call iono to find delay I_i
+iono = @(sats,p) iono_delay(elevation_deg(sats,p),tec);
+
+
+% Calculate the cost function accounting for the iono delay
+cost_corrected = @(theta) gps_cost(theta, sats, P, iono);
+
+% Optimize the new corrected cost function 
+theta_corrected = fminsearch(cost_corrected,theta0);
+
+% Extract position and clock offset
+p_corrected = theta_corrected(1:3)
+b_corrected = theta_corrected(4)
+
+
+% Part c
+
+% 2.2 uncorrected results
+error_ENU_uncorrected = [
+    -10.3818;
+    8.0853;
+    -88.7887
+    ];
+
+% Use ENU error correction from 2.2
+[lat_true, lon_true, ~] = ecef2lla_simple(NIST.p_true);
+E = enu_matrix(lat_true, lon_true);
+error_ENU = E * (p_corrected(:) - NIST.p_true(:));
+
+error_E = error_ENU(1)
+error_N = error_ENU(2)
+error_U = error_ENU(3)
+
+% 3D errors
+error_3D_uncorrected = norm(error_ENU_uncorrected);
+error_3D_corrected = norm(error_ENU);
 
 
 % Might need this later
