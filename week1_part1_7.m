@@ -2,9 +2,12 @@ clear;
 close all;
 clc;
 
+f1 = 1575.42e6;                 % [Hz]
+K  = 40.3e16 / f1^2;            % [m/TECU]
+fprintf('K = %.4f m/TECU\n', K);
 
-a1 = 5.285373;   % [TECU/hr]
-a0 =-5.926498*10;
+a1 = 5.285373;    % [TECU/hr] from Part 1.5 
+a0 = -59.26498;   % [TECU]    from Part 1.5 
 el = 10:1:90;
 %% c
 %vtec values for hr 14,16,18

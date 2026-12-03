@@ -40,8 +40,11 @@ a0 = l(2,1) - a1*l(1,1);                          % [TECU]
 
 % Initialize starting points per problem statement
 p0 = lla2ecef_simple(40, -105, 0);
+b0 = 100; % (m)
 
-theta0 = [p0(:); 0];
+theta0 = [p0; b0];
+
+
 
 % define TEC using the linear regression parameters
 tec = a0 + a1*16;
@@ -53,8 +56,10 @@ iono = @(sats,p) iono_delay(elevation_deg(sats,p),tec);
 % Calculate the cost function accounting for the iono delay
 cost_corrected = @(theta) gps_cost(theta, sats, P, iono);
 
+
 % Optimize the new corrected cost function 
-theta_corrected = fminsearch(cost_corrected,theta0);
+options = optimset('TolX',1e-3,'TolFun',1e-8,'MaxFunEvals',5000,'MaxIter',2000);
+theta_corrected = fminsearch(cost_corrected,theta0, options);
 
 % Extract position and clock offset
 p_corrected = theta_corrected(1:3)
@@ -63,17 +68,16 @@ b_corrected = theta_corrected(4)
 
 % Part c
 
-% 2.2 uncorrected results
-error_ENU_uncorrected = [
-    -10.3818;
-    8.0853;
-    -88.7887
-    ];
 
 % Use ENU error correction from 2.2
 [lat_true, lon_true, ~] = ecef2lla_simple(NIST.p_true);
 E = enu_matrix(lat_true, lon_true);
 error_ENU = E * (p_corrected(:) - NIST.p_true(:));
+
+% 2.2 uncorrected results
+noIono = @(sats,p) zeros(size(sats,1),1);
+theta_uncorrected = fminsearch(@(th) gps_cost(th, sats, P, noIono), theta0, options);
+error_ENU_uncorrected = E * (theta_uncorrected(1:3) - NIST.p_true(:));
 
 error_E = error_ENU(1)
 error_N = error_ENU(2)
@@ -83,6 +87,15 @@ error_U = error_ENU(3)
 error_3D_uncorrected = norm(error_ENU_uncorrected);
 error_3D_corrected = norm(error_ENU);
 
+% Claude assisted with this
+fprintf('            East      North     Up        3D   (m)\n');
+fprintf('No corr: %8.3f %8.3f %8.3f %8.3f\n', error_ENU_uncorrected, norm(error_ENU_uncorrected));
+fprintf('TEC:     %8.3f %8.3f %8.3f %8.3f\n', error_ENU, norm(error_ENU));
+fprintf('b uncorrected = %.3f m, b TEC = %.3f m\n', theta_uncorrected(4), theta_corrected(4));
+
+% 2.3e - check location in Google Maps
+[latC, lonC, hC] = ecef2lla_simple(theta_corrected(1:3));
+fprintf('Corrected: %.6f, %.6f (paste into Google Maps), h = %.1f m\n', latC, lonC, hC);
 
 % Might need this later
 % Elevation of satellite i as seen from trial position
