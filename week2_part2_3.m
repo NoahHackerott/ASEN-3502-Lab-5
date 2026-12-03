@@ -1,4 +1,5 @@
 %% Part 2.3 - Correct with the TEC model
+clc; clear; close all;
 
 % Part a (so far just copied from 1.5)
 
